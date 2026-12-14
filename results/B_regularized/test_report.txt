@@ -1,0 +1,17 @@
+B_regularized
+Test accuracy: 0.716   Macro F1: 0.690
+
+              precision    recall  f1-score   support
+
+       happy      0.846     0.870     0.858      1774
+     neutral      0.580     0.741     0.651      1233
+         sad      0.690     0.472     0.561      1247
+
+    accuracy                          0.716      4254
+   macro avg      0.705     0.695     0.690      4254
+weighted avg      0.723     0.716     0.711      4254
+
+Confusion matrix (rows = true, columns = predicted; order ['happy', 'neutral', 'sad']):
+[[1544  165   65]
+ [ 119  914  200]
+ [ 161  497  589]]
