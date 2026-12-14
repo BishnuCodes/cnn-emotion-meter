@@ -1,0 +1,11 @@
+# dataset (download it from Kaggle, see README)
+fer2013
+fer2013.zip
+*.npz
+# big intermediate model files (the final ONNX model in models/ IS committed)
+results/*/model.keras
+__pycache__/
+*.pyc
+snapshots_app/
+screenshot_*.jpg
+STOP
