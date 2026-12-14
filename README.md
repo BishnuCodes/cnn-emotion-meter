@@ -23,7 +23,7 @@ What the experiments show:
 
 Final model: [test report](results/C_final/test_report.txt) · [confusion matrix](results/C_final/confusion_matrix.png) · [training curves](results/C_final/training_curves.png) · [most confident mistakes](results/C_final/mistakes.png)
 
-**Error analysis.** *Happy* is easiest (F1 0.89). *Neutral* and *sad* are confused most often: 295 neutral faces are predicted sad, and 347 sad faces are predicted neutral. At 48×48 the difference is small (eyebrows, mouth corners). Many of the most confident "mistakes" are visibly **mislabelled images in FER-2013**, for example clearly smiling faces labelled *neutral* or *sad*. Others are side views, hands over the face, or drawings.
+**Error analysis.** *Happy* is easiest (F1 0.89). *Neutral* and *sad* are confused most often: 295 neutral faces are predicted sad, and 347 sad faces are predicted neutral. At 48×48 the difference is small (eyebrows, mouth corners). Many of the most confident "mistakes" are visibly **mislabelled images in FER-2013**, for example clearly smiling faces labelled *neutral* or *sad*. Others are side views, hands over the face, or extreme expressions (yawning, laughing-crying) that sit between classes.
 
 ## Dataset
 
