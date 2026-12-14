@@ -7,7 +7,7 @@ Needs only:  pip install opencv-python numpy
 Model file:  models/emotion_model.onnx   (CNN trained on FER-2013: happy / neutral / sad)
 
 Run (from the project folder):
-    python app/emotion_app.py                 -> live webcam demo (camera 1, falls back to 0)
+    python app/emotion_app.py                 -> live webcam demo (camera 0, falls back to 1)
     python app/emotion_app.py --camera 0      -> choose a different camera
     python app/emotion_app.py --image a.jpg   -> analyse one photo
 
@@ -251,7 +251,7 @@ def open_camera(index):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--camera", type=int, default=1)
+    ap.add_argument("--camera", type=int, default=0)
     ap.add_argument("--image")
     ap.add_argument("--model", default=MODEL_PATH)
     ap.add_argument("--autosave", type=float, default=0,
@@ -275,7 +275,7 @@ def main():
         return
 
     cam = args.camera
-    cap = open_camera(cam) or open_camera(0)
+    cap = open_camera(cam) or open_camera(1 - cam if cam in (0, 1) else 0)
     if cap is None:
         raise SystemExit("No working camera found. Try --camera 0 or --camera 1")
     smooth, t0, show_help = {}, time.time(), True

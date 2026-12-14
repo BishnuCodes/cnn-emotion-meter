@@ -9,3 +9,4 @@ __pycache__/
 snapshots_app/
 screenshot_*.jpg
 STOP
+logs/
