@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emotion Meter</title>
+<meta name="description" content="Phone version of the Emotion Meter CNN: point the front camera at a face and see happy / neutral / sad with an emoji, a percentage and a mood label.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f1014;--panel:#1a1c23;--ink:#f2f2f2;--dim:#a4a7b3;--happy:#2fbf5b;--neutral:#c8c8c8;--sad:#ff6a3d;--accent:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+main{max-width:560px;margin:0 auto;padding:16px}
+h1{font-size:32px;line-height:1.05;margin:4px 0 2px}
+.sub{color:var(--dim);margin:0 0 14px;font-size:15px}
+button,label.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;border:0;border-radius:12px;font:600 16px Inter,system-ui,sans-serif;cursor:pointer;background:var(--panel);color:var(--ink)}
+button.main{background:var(--accent);color:#14110f}
+button:focus-visible,label.btn:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Emotion Meter</h1>
+<p class="sub">My CNN, trained from scratch on FER-2013, running on your phone.</p>
+
+<style>
+.stage{position:relative;aspect-ratio:3/4;background:#000;border-radius:18px;overflow:hidden}
+.stage video,.stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.stage .mirror{transform:scaleX(-1)}
+.guide{position:absolute;left:50%;top:44%;width:62%;aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid var(--accent);border-radius:16px;box-shadow:0 0 0 2000px rgba(0,0,0,.35)}
+.hint{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:14px;color:#fff;text-shadow:0 1px 3px #000}
+.msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--dim)}
+</style>
+<div class="stage" id="stage">
+  <video id="video" class="mirror" playsinline muted hidden></video>
+  <img id="photo" alt="Your photo" hidden>
+  <div class="guide" id="guide" hidden></div>
+  <div class="hint" id="hint" hidden>Fit your face inside the yellow box</div>
+  <div class="msg" id="msg">Loading the model…</div>
+</div>
+
+<div class="row">
+  <button class="main" id="startBtn" disabled>Start camera</button>
+  <button id="flipBtn" hidden>Switch camera</button>
+  <label class="btn" for="file">Use a photo<input id="file" type="file" accept="image/*" capture="user" hidden></label>
+</div>
+
+<style>
+.result{display:grid;grid-template-columns:96px 1fr;gap:14px;align-items:center;background:var(--panel);border-radius:18px;padding:14px}
+.label{font-size:28px;font-weight:800;line-height:1.1}
+.pct{color:var(--dim);font-size:15px}
+.bars{grid-column:1/-1;display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:72px 1fr 54px;gap:8px;align-items:center;font-size:15px}
+.track{height:14px;background:#2a2d37;border-radius:7px;overflow:hidden}
+.fill{height:100%;width:0;border-radius:7px;transition:width .2s}
+</style>
+<section class="result" aria-live="polite">
+  <svg id="emoji" viewBox="0 0 100 100" width="96" height="96" aria-hidden="true">
+    <circle cx="50" cy="50" r="46" fill="#ffd23f" stroke="#c99a00" stroke-width="3"/>
+    <circle cx="34" cy="40" r="6" fill="#2b2200"/><circle cx="66" cy="40" r="6" fill="#2b2200"/>
+    <path id="mouth" d="M30 66 Q50 66 70 66" fill="none" stroke="#2b2200" stroke-width="5" stroke-linecap="round"/>
+    <path id="tear" d="M68 50 q-5 9 0 13 q5 -4 0 -13z" fill="#4aa3ff" display="none"/>
+  </svg>
+  <div>
+    <div class="label" id="label">–</div>
+    <div class="pct" id="pct">Waiting for a face</div>
+  </div>
+  <div class="bars" id="bars"></div>
+</section>
+
+<style>
+.about{color:var(--dim);font-size:14px;margin-top:18px}
+.about a{color:var(--accent)}
+canvas,[hidden]{display:none!important}
+</style>
+<p class="about">Mood score = (happy% − sad%), from −100 (Totally Sad) to +100 (Totally Happy). The face inside the box is turned grey, shrunk to 48×48 pixels and passed to the CNN, all on your phone; nothing is uploaded. Code: <a href="https://github.com/BishnuCodes/cnn-emotion-meter">github.com/BishnuCodes/cnn-emotion-meter</a>.</p>
+<canvas id="crop" width="48" height="48"></canvas>
+</main>
+
+<script src="vendor/ort.wasm.min.js"></script>
+<script>
+{
+const CLASSES = ["happy", "neutral", "sad"];
+const COLORS = {happy: "var(--happy)", neutral: "var(--neutral)", sad: "var(--sad)"};
+// same levels as app/emotion_app.py
+const LEVELS = [[80, "Totally Happy"], [50, "Very Happy"], [20, "Slightly Happy"], [-20, "Neutral"],
+                [-50, "Slightly Sad"], [-80, "Very Sad"], [-101, "Totally Sad"]];
+const $ = id => document.getElementById(id);
+const video = $("video"), photo = $("photo"), msg = $("msg"), crop = $("crop");
+const ctx = crop.getContext("2d", {willReadFrequently: true});
+let session = null, stream = null, facing = "user", smooth = null, running = false;
+
+$("bars").innerHTML = CLASSES.map(c =>
+  `<div class="bar"><span>${c[0].toUpperCase() + c.slice(1)}</span><div class="track"><div class="fill" id="f_${c}" style="background:${COLORS[c]}"></div></div><span id="v_${c}">0%</span></div>`).join("");
+
+async function loadModel() {
+  ort.env.wasm.wasmPaths = new URL("vendor/", location.href).href;
+  ort.env.wasm.numThreads = 1;
+  session = await ort.InferenceSession.create("emotion_model.onnx", {executionProviders: ["wasm"]});
+  msg.textContent = "Press Start camera, or use a photo.";
+  $("startBtn").disabled = false;
+}
+
+// crop the square inside the yellow box (source = video or image), grey, 48x48 -> CNN
+async function predict(src, sw, sh, mirrored) {
+  const side = Math.min(sw, sh), stageW = $("stage").clientWidth, stageH = $("stage").clientHeight;
+  // object-fit: cover -> map the on-screen guide box back to source pixels
+  const scale = Math.max(stageW / sw, stageH / sh);
+  const g = $("guide").getBoundingClientRect(), s = $("stage").getBoundingClientRect();
+  let gx = (g.left - s.left - (stageW - sw * scale) / 2) / scale;
+  const gy = (g.top - s.top - (stageH - sh * scale) / 2) / scale, gw = g.width / scale;
+  if (mirrored) gx = sw - gx - gw;
+  ctx.drawImage(src, gx, gy, gw, gw, 0, 0, 48, 48);
+  const px = ctx.getImageData(0, 0, 48, 48).data, x = new Float32Array(48 * 48);
+  for (let i = 0; i < x.length; i++)            // same as OpenCV BGR2GRAY
+    x[i] = 0.299 * px[4 * i] + 0.587 * px[4 * i + 1] + 0.114 * px[4 * i + 2];
+  const out = await session.run({input: new ort.Tensor("float32", x, [1, 48, 48, 1])});
+  return Array.from(out[session.outputNames[0]].data);
+}
+
+function show(p) {
+  const score = (p[0] - p[2]) * 100;
+  const label = LEVELS.find(([t]) => score >= t)[1];
+  const pct = label === "Neutral" ? p[1] * 100 : Math.abs(score);
+  $("label").textContent = label;
+  $("pct").textContent = `${pct.toFixed(0)}%  ·  score ${score >= 0 ? "+" : ""}${score.toFixed(0)}`;
+  CLASSES.forEach((c, i) => {
+    $("f_" + c).style.width = (p[i] * 100).toFixed(1) + "%";
+    $("v_" + c).textContent = (p[i] * 100).toFixed(1) + "%";
+  });
+  const k = Math.max(-1, Math.min(1, score / 100));    // mouth bends with the score
+  $("mouth").setAttribute("d", `M30 ${66 - 6 * k} Q50 ${66 + 18 * k} 70 ${66 - 6 * k}`);
+  $("tear").setAttribute("display", score > -50 ? "none" : "inline");
+}
+
+async function loop() {
+  if (!running) return;
+  if (video.readyState >= 2) {
+    const p = await predict(video, video.videoWidth, video.videoHeight, facing === "user");
+    smooth = smooth ? smooth.map((v, i) => 0.4 * p[i] + 0.6 * v) : p;   // no flicker
+    show(smooth);
+  }
+  setTimeout(loop, 150);
+}
+
+async function startCamera() {
+  try {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: facing, width: {ideal: 640}}, audio: false});
+    video.srcObject = stream; await video.play();
+    video.classList.toggle("mirror", facing === "user");
+    video.hidden = false; photo.hidden = true;
+    $("hint").textContent = "Fit your face inside the yellow box";
+    $("guide").hidden = false; $("hint").hidden = false; msg.hidden = true;
+    $("flipBtn").hidden = false; $("startBtn").textContent = "Stop camera";
+    smooth = null;
+    if (!running) { running = true; loop(); }
+  } catch (e) {
+    msg.hidden = false;
+    msg.textContent = "Camera not available here (" + e.name + "). Use a photo instead, or open this page in Chrome.";
+  }
+}
+
+function stopCamera() {
+  running = false;
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; video.hidden = true; $("flipBtn").hidden = true;
+  $("startBtn").textContent = "Start camera";
+}
+
+$("startBtn").addEventListener("click", () => stream ? stopCamera() : startCamera());
+$("flipBtn").addEventListener("click", () => { facing = facing === "user" ? "environment" : "user"; startCamera(); });
+
+$("file").addEventListener("change", e => {
+  const f = e.target.files[0]; if (!f || !session) return;
+  stopCamera();
+  photo.onload = async () => {
+    photo.hidden = false; $("guide").hidden = false; msg.hidden = true;
+    $("hint").hidden = false; $("hint").textContent = "Result for the face inside the box";
+    show(await predict(photo, photo.naturalWidth, photo.naturalHeight, false));
+  };
+  photo.src = URL.createObjectURL(f);
+});
+
+loadModel().catch(e => { msg.textContent = "Could not load the model: " + e.message; });
+}
+</script>
+</body>
+</html>

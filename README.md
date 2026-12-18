@@ -69,7 +69,9 @@ score = (P(happy) − P(sad)) × 100            # −100 … +100
 ≤−20 Slightly Sad · ≤−50 Very Sad · ≤−80 Totally Sad
 ```
 
-Pipeline: webcam frame → Haar cascade face detection → grayscale crop resized to 48×48 → CNN (ONNX, run with OpenCV DNN) → probabilities smoothed over frames → emoji, label, percentage and probability bars.
+**Phone version (no install):** open **https://bishnucodes.github.io/cnn-emotion-meter/** on a phone, then press *Start camera* and fit your face in the yellow box (or use *Use a photo*). It runs the same `emotion_model.onnx` in the browser with [ONNX Runtime Web](https://onnxruntime.ai/) (MIT licence, files in `docs/vendor/`). Nothing is uploaded. Source: `docs/index.html`.
+
+Pipeline (laptop app): webcam frame → Haar cascade face detection → grayscale crop resized to 48×48 → CNN (ONNX, run with OpenCV DNN) → probabilities smoothed over frames → emoji, label, percentage and probability bars.
 
 ## How to run
 
